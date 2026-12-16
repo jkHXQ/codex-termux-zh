@@ -2,10 +2,10 @@
 set -eu
 
 REPOSITORY='jkHXQ/codex-termux-zh'
-RELEASE_TAG='v0.177.4-zh.2'
-ARCHIVE='codex-termux-0.177.4-zh.2.tar.gz'
-EXPECTED_ARCHIVE_SHA256='40bdf6007ae095919696332b2127e90421bf20e45b33f6e5e64b1045f09c4662'
-EXPECTED_ARCHIVE_SIZE=115173833
+RELEASE_TAG='v0.177.4-zh.3'
+ARCHIVE='codex-termux-0.177.4-zh.3.tar.gz'
+EXPECTED_ARCHIVE_SHA256='c1f007cc14eef68ce1c06ec63c021cbf440a173e82ca6505cf485c152fee9a43'
+EXPECTED_ARCHIVE_SIZE=115174197
 EXPECTED_CODEX_SHA256='1100d2fdebfba03f3b4298f54bdd6224c5687d0f4bb242472222c1b40a7dd736'
 EXPECTED_HOST_SHA256='72c5e27fab1aad34d17176e1239fee8d965545671d57f4fa75d39c2fe950d99c'
 OFFICIAL_HOST_SHA256='0d9f5c2df3dbad301ea2165c7bff1ac739927dfb95a4dd5db0e4c931f4316ba8'
@@ -20,9 +20,12 @@ target_prefix=${CODEX_ZH_PREFIX:-${PREFIX:-/data/data/com.termux/files/usr}}
 target_home=${CODEX_ZH_HOME:-$HOME}
 temp_root=${CODEX_ZH_TMP_ROOT:-${TMPDIR:-$target_home/tmp}}
 release_base=${CODEX_ZH_RELEASE_BASE_URL:-"https://github.com/$REPOSITORY/releases/download/$RELEASE_TAG"}
-bundle_name='codex-termux-0.177.4-zh.2'
+bundle_name='codex-termux-0.177.4-zh.3'
 bundle_dir="$target_home/$bundle_name"
 custom_prefix=0
+if [ -n "${CODEX_ZH_PREFIX:-}" ]; then
+    custom_prefix=1
+fi
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --prefix)
@@ -51,7 +54,31 @@ done
 current_cli="$target_prefix/bin/codex"
 host_bin="$target_prefix/bin/codex-code-mode-host"
 exec_bin="$target_prefix/bin/codex-exec"
-[ -f "$current_cli" ] && [ ! -L "$current_cli" ] || fail '没有找到兼容的 Termux Codex 基础安装；请先安装受支持的 0.177.3 / 0.177.4 版本和配套文件。'
+
+bootstrap_official() {
+    if [ "$custom_prefix" -ne 0 ] && [ "${CODEX_ZH_ALLOW_CUSTOM_BOOTSTRAP:-0}" != 1 ]; then
+        return 1
+    fi
+    printf '没有找到 Codex 基础安装，正在通过 Termux 官方软件源安装官方 codex（含 codex-code-mode-host）……\n' >&2
+    if command -v pkg >/dev/null 2>&1; then
+        DEBIAN_FRONTEND=noninteractive pkg update -y >/dev/null 2>&1 || true
+        DEBIAN_FRONTEND=noninteractive pkg install -y codex >&2 || return 1
+    elif command -v apt-get >/dev/null 2>&1; then
+        DEBIAN_FRONTEND=noninteractive apt-get update >&2 || return 1
+        DEBIAN_FRONTEND=noninteractive apt-get install -y codex >&2 || return 1
+    else
+        printf '系统没有 pkg / apt-get，无法自动安装官方 codex 基础包。\n' >&2
+        return 1
+    fi
+    [ -f "$current_cli" ] && [ ! -L "$current_cli" ] && [ -f "$host_bin" ] && [ ! -L "$host_bin" ]
+}
+
+if ! [ -f "$current_cli" ] || [ -L "$current_cli" ] || ! [ -f "$host_bin" ] || [ -L "$host_bin" ]; then
+    if ! bootstrap_official; then
+        fail '没有找到兼容的 Termux Codex 基础安装；请先运行 pkg install -y codex，再重新运行本安装命令。'
+    fi
+fi
+[ -f "$current_cli" ] && [ ! -L "$current_cli" ] || fail '没有找到兼容的 Termux Codex 基础安装；请先运行 pkg install -y codex 后重试。'
 [ -f "$host_bin" ] && [ ! -L "$host_bin" ] || fail '缺少 codex-code-mode-host；为避免破坏安装，已停止。'
 if [ -e "$exec_bin" ] || [ -L "$exec_bin" ]; then
     [ -f "$exec_bin" ] && [ ! -L "$exec_bin" ] || fail 'codex-exec 不是受支持的普通文件，已停止。'
@@ -64,6 +91,7 @@ case "$current_sha" in
     1bf0824c8e9962a6cd84aa70c3c4f3519624ff77f4ba7166f3ad44c62f360b5d|\
     a226685aaf430b26bc9f6d1544c776db1998517050ec6315a83db54af340c3e3|\
     af3fedce771a560f8499d4b38c273682fcff86092e3966962aab3e99c2314345|\
+    229ffdbe47dfa251a94190b35bfc5348f1f555d1b80c41733cf26325e884c01a|\
     "$EXPECTED_CODEX_SHA256") ;;
     *) fail "当前 codex SHA256 未列入支持版本，文件未更改（当前：$current_sha）。" ;;
 esac

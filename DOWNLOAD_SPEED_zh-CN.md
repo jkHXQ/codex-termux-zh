@@ -2,14 +2,20 @@
 
 ## 先识别慢的是哪一段
 
-- `pkg install python` 时等待 `libllvm`：这是 Termux APT 软件源下载。
-- Codex Release 下载：这是 GitHub 发行附件下载。
+- 安装 `curl` / 首次自动安装 `codex` 时等待 `libllvm`、`openssl`：这是 Termux APT 软件源下载。
+- Codex 汉化包下载：这是 GitHub 发行附件下载。
 
 这两条链路需要分别加速。代理软件也不一定代理 APT；如果分流设置把大陆镜像走代理，反而可能变慢。
 
 ## APT：用 Termux 官方大陆镜像
 
-停止当前慢速安装（`Ctrl+C`），然后用一条命令测速并自动切换：
+先确保有 curl（全新 Termux 首次使用）：
+
+```sh
+pkg install -y curl
+```
+
+然后一条命令测速并自动切换：
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/jkHXQ/codex-termux-zh/main/mirror-speed-test.sh | sh -s -- --apply
@@ -19,13 +25,13 @@ curl -fsSL https://raw.githubusercontent.com/jkHXQ/codex-termux-zh/main/mirror-s
 
 - 只想先看看排名、不改配置：去掉 `-s -- --apply`，脚本只测速。
 - 想手动选择：运行 `termux-change-repo`，选 **Single mirror** 里的镜像，或选 **Mirrors in Chinese Mainland** 镜像组，然后 `pkg update`。
-- 新版 Codex 安装器不需要 Python；通常只要准备 `curl`：`pkg install -y curl`。
+- 全新 Termux 首次安装需要约 88 MiB 的官方 `codex` 基础包及其依赖（`git`、`openssl` 等），这些都走 APT 镜像，先测速切换会明显更快。
 
 这些条目来自 Termux 自带的官方镜像列表。脚本和 `termux-change-repo` 都保持 Termux 仓库结构和 APT 签名验证，不要手工关闭签名校验或安装来源不明的 `.deb`。
 
 ## Codex Release：并行请求官方附件
 
-zh.2 运行包从约 262 MiB 缩到约 110 MiB：移除了随包重复的旧版 CLI 和不参与安装的源码附件；源码补丁改为单独 Release 附件。安装器自身改用 shell，免下载 Python/LLVM。
+zh.2 起运行包从约 262 MiB 缩到约 110 MiB：移除了随包重复的旧版 CLI 和不参与安装的源码附件；源码补丁改为单独 Release 附件。安装器自身改用 shell，免下载 Python/LLVM。zh.3 增加了全新 Termux 自动引导：缺基础安装时先 `pkg install -y codex`。
 
 GitHub 附件支持字节范围请求。安装器默认从官方 Release 以 8 路并发分段下载，每段都核对 HTTP Range 和长度，最后核对整个归档固定 SHA256。当前 CDN 不支持 Range 或返回不完整段时自动退回普通下载。代理限制并发时可调低：
 
