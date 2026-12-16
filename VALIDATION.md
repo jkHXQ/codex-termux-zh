@@ -1,13 +1,13 @@
 # 发布验证
 
-- Release：`v0.177.4-zh.4`；包 SHA256：`716beb500c9cc922c2cc9ca8f9471fc9b4eac8aa98e046e0da9cdd233b2c2bbc`（约 110 MiB，比 zh.1 的 262 MiB 小约 58%）。
-- Codex CLI：`0.177.4`；清理后 SHA256：`1100d2fdebfba03f3b4298f54bdd6224c5687d0f4bb242472222c1b40a7dd736`。ELF 机器码未改，编译路径只在只读区等长清理。
-- 上游源码归档 SHA256 与已核实的官方归档一致；完整源码与汉化／构建补丁作为单独 Release 附件 `codex-termux-0.177.4-zh.4-source.tar.gz`。
-- 隐私审计对当前可读取的本机凭据及备份执行精确值和常见编码比较；包内未发现密钥、私有端点、本机编译路径、个人认证／配置／历史数据库。
-- 清理后的动态验证覆盖 CLI 对照、21 项 doctor 检查、app-server、会话恢复、技能加载、代码模式文件 SHA256 操作、80/44 列 TUI、53 个深层界面及隔离安装／回退。
-- 安装器使用 POSIX shell，不依赖 Python/LLVM；默认 8 路 HTTP Range 分段下载并逐段核对 Range 与长度，整包固定 SHA256 校验；在本地分段服务器上验证了正常 8 路分段、不支持 Range 时自动单路回退、错误 Content-Range 时回退，以及损坏数据被 SHA256 拒绝；官方 Termux 0.177.4 Codex 与官方 `codex-code-mode-host`（无 `codex-exec`）的隔离安装、幂等复跑、真实代码模式文件 SHA256 调用和原样回退均通过。
-- zh.4 支持全新 Termux：在隔离前缀模拟空白设备（无 codex / 无 codex-code-mode-host），验证安装器会调用 `pkg install -y codex` 引导官方基础包，再安装汉化 CLI；兼容 Termux 官方仓当前 0.177.3 包（Codex SHA256 `229ffdbe47dfa251a94190b35bfc5348f1f555d1b80c41733cf26325e884c01a`，host `72c5e27fab1aad34d17176e1239fee8d965545671d57f4fa75d39c2fe950d99c`）和 0.177.4；`pkg install` 失败时给出明确提示且不改动任何文件；已装支持版本时跳过引导。
-- `mirror-speed-test.sh` 的 `--apply` 镜像切换在伪 APT 环境验证了事务性：切换失败时恢复原来不存在的 `sources.list`、已有配置、`x11` 源与 `chosen_mirrors`；成功后手动恢复亦通过；未改动本机真实 APT 源。
-- 测试过程中本机原安装 CLI 与认证文件均未被替换；本机 `config.toml` 与较早项目快照存在先前差异，未将其写入发布包。
+- Release：`v0.178.0-zh.1`；Codex CLI：`0.178.0`（`codex-cli 0.178.0`）。
+- Codex 二进制 SHA256：`d5ea9f60fce5fa60be75c86ec4322c8f5939147c71b2d8fb8d50e280cbd7dbfc`；大小：339155584 字节（已用 llvm-strip 去除符号）。
+- 本项目在电脑 WSL Ubuntu 中用 Rust 1.100.1、Android NDK r27c 与 Termux openssl3 交叉编译（aarch64-linux-android），未依赖手机编译。
+- 汉化来源：将 0.177.4 的 152 个 TUI 本地化文件三方合并到 0.178.0 上游源码，解决 9 个文件共 10 处冲突，并翻译冲突处 0.178.0 新增界面文案（启动中、持久模式、每月点数限额等）。
+- 真机检查：在 aarch64 Termux 手机上运行 `codex --version` 输出 `codex-cli 0.178.0`（退出码 0）；`codex --help` 正常输出用法；二进制内已确认包含中文界面文案。
+- ELF 依赖：`/system/bin/linker64`，RUNPATH `/data/data/com.termux/files/usr/lib`，依赖 `libssl.so.3`、`libcrypto.so.3`、`libdl.so`、`libm.so`、`libc.so`。
+- 安装器沿用同一套 POSIX shell 一键安装链路（全新 Termux 先 `pkg install -y codex` 引导官方基础包，再安装汉化 CLI）；归档 sha256 与大小以根目录 `install.sh` 常量为准。
+- 隔离前缀真机验证：在测试前缀中从旧汉化 0.177.4（SHA `1bf0824c...`）升级到本包成功，版本输出 `codex-cli 0.178.0`、新 SHA `d5ea9f60...` 一致；随后执行回退脚本，首次即原样恢复旧版 SHA `1bf0824c...`。
+- 源码附件：`codex-termux-0.178.0-zh.1-source.tar.gz`，SHA256：`2b5d27f48069b2289aea7a06ffe3477c027d122be06f66b36d2f328b0ce1a8a9`。
 
-密钥审计只覆盖本机当时可读取的已知凭据；未运行完整 OpenAI 上游测试套件。
+未运行完整 OpenAI 上游测试套件；动态验证仅覆盖上述项目。

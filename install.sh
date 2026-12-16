@@ -2,11 +2,11 @@
 set -eu
 
 REPOSITORY='jkHXQ/codex-termux-zh'
-RELEASE_TAG='v0.177.4-zh.4'
-ARCHIVE='codex-termux-0.177.4-zh.4.tar.gz'
-EXPECTED_ARCHIVE_SHA256='716beb500c9cc922c2cc9ca8f9471fc9b4eac8aa98e046e0da9cdd233b2c2bbc'
-EXPECTED_ARCHIVE_SIZE=115171910
-EXPECTED_CODEX_SHA256='1100d2fdebfba03f3b4298f54bdd6224c5687d0f4bb242472222c1b40a7dd736'
+RELEASE_TAG='v0.178.0-zh.1'
+ARCHIVE='codex-termux-0.178.0-zh.1.tar.gz'
+EXPECTED_ARCHIVE_SHA256='4cd71a87563a1719f434c6259f8e6197e99383bd497358a5eb0a784cb504e4cb'
+EXPECTED_ARCHIVE_SIZE=133612297
+EXPECTED_CODEX_SHA256='d5ea9f60fce5fa60be75c86ec4322c8f5939147c71b2d8fb8d50e280cbd7dbfc'
 EXPECTED_HOST_SHA256='72c5e27fab1aad34d17176e1239fee8d965545671d57f4fa75d39c2fe950d99c'
 OFFICIAL_HOST_SHA256='0d9f5c2df3dbad301ea2165c7bff1ac739927dfb95a4dd5db0e4c931f4316ba8'
 OFFICIAL_HOST_SHA256_178='547dd14dc94d8996bcd2731d8233a247d99d4c4011284e3c5e105aacd2e9d0ad'
@@ -21,7 +21,7 @@ target_prefix=${CODEX_ZH_PREFIX:-${PREFIX:-/data/data/com.termux/files/usr}}
 target_home=${CODEX_ZH_HOME:-$HOME}
 temp_root=${CODEX_ZH_TMP_ROOT:-${TMPDIR:-$target_home/tmp}}
 release_base=${CODEX_ZH_RELEASE_BASE_URL:-"https://github.com/$REPOSITORY/releases/download/$RELEASE_TAG"}
-bundle_name='codex-termux-0.177.4-zh.4'
+bundle_name='codex-termux-0.178.0-zh.1'
 bundle_dir="$target_home/$bundle_name"
 custom_prefix=0
 if [ -n "${CODEX_ZH_PREFIX:-}" ]; then
@@ -94,6 +94,7 @@ case "$current_sha" in
     af3fedce771a560f8499d4b38c273682fcff86092e3966962aab3e99c2314345|\
     229ffdbe47dfa251a94190b35bfc5348f1f555d1b80c41733cf26325e884c01a|\
     a82017b41171f7b5f256030650818628fb2a5e933d5757004b2ae634ce3b5640|\
+    1100d2fdebfba03f3b4298f54bdd6224c5687d0f4bb242472222c1b40a7dd736|\
     "$EXPECTED_CODEX_SHA256") ;;
     *) fail "当前 codex SHA256 未列入支持版本，文件未更改（当前：$current_sha）。" ;;
 esac
@@ -105,7 +106,7 @@ case "$host_sha" in
 esac
 if [ "$current_sha" = "$EXPECTED_CODEX_SHA256" ]; then
     version=$(LD_LIBRARY_PATH="$target_prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" "$current_cli" --version 2>/dev/null || true)
-    [ "$version" = 'codex-cli 0.177.4' ] || fail '当前程序哈希通过，但版本输出不符；没有改动文件。'
+    [ "$version" = 'codex-cli 0.178.0' ] || fail '当前程序哈希通过，但版本输出不符；没有改动文件。'
     printf '已安装：%s（SHA256 已核对）。\n' "$version"
     if [ -f "$bundle_dir/rollback.sh" ]; then
         printf '回退命令：sh "%s/rollback.sh"\n' "$bundle_dir"
@@ -122,7 +123,7 @@ else
     mkdir -p "$temp_root"
     available_kib=$(df -Pk "$temp_root" | awk 'NR == 2 {print $4}')
     case "$available_kib" in *[!0-9]*|'') fail '无法检查内部存储空间。' ;; esac
-    [ "$available_kib" -ge 786432 ] || fail '内部存储可用空间不足；请至少留出约 768 MiB。'
+    [ "$available_kib" -ge 786432 ] || fail '内部存储可用空间不足；请至少留出约 127 MiB。'
 
     work_dir=$(mktemp -d "$temp_root/codex-zh.XXXXXX") || fail '无法创建临时目录。'
     trap 'rm -rf -- "$work_dir"' EXIT HUP INT TERM
@@ -134,7 +135,7 @@ else
         2|3|4|5|6|7|8|9|10|11|12|13|14|15|16) ;;
         *) fail 'CODEX_ZH_CONNECTIONS 必须是 2 到 16 的整数。' ;;
     esac
-    printf '正在下载 Codex 中文包（约 110 MiB）；优先尝试 %s 路并行校验下载。\n' "$connections"
+    printf '正在下载 Codex 中文包（约 127 MiB）；优先尝试 %s 路并行校验下载。\n' "$connections"
     printf '下载时每完成一段会给出提示；网速慢时可能需要几分钟到几十分钟，请保持终端在前台并耐心等待，不要关闭。\n' >&2
 
     range_probe="$work_dir/range-probe"
@@ -249,7 +250,7 @@ sh "$bundle_dir/install.sh" --prefix "$target_prefix" || fail '包内安装器�
 installed_sha=$(sha256sum "$current_cli" | awk '{print $1}')
 [ "$installed_sha" = "$EXPECTED_CODEX_SHA256" ] || fail '安装后 SHA256 不符。'
 version=$(LD_LIBRARY_PATH="$target_prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" "$current_cli" --version 2>/dev/null || true)
-[ "$version" = 'codex-cli 0.177.4' ] || fail "安装后版本校验失败（$version）。"
+[ "$version" = 'codex-cli 0.178.0' ] || fail "安装后版本校验失败（$version）。"
 printf '安装成功：%s\n' "$version"
 printf '配置、登录、会话和技能保留在本机，没有从仓库下载。\n'
 printf '回退命令：sh "%s/rollback.sh"\n' "$bundle_dir"

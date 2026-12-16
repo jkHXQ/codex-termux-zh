@@ -31,7 +31,7 @@ curl -fsSL https://raw.githubusercontent.com/jkHXQ/codex-termux-zh/main/mirror-s
 
 ## Codex Release：并行请求官方附件
 
-zh.2 起运行包从约 262 MiB 缩到约 110 MiB：移除了随包重复的旧版 CLI 和不参与安装的源码附件；源码补丁改为单独 Release 附件。安装器自身改用 shell，免下载 Python/LLVM。zh.4 增加了全新 Termux 自动引导：缺基础安装时先 `pkg install -y codex`。
+zh.2 起运行包从约 262 MiB 缩到约 127 MiB：移除了随包重复的旧版 CLI 和不参与安装的源码附件；源码补丁改为单独 Release 附件。安装器自身改用 shell，免下载 Python/LLVM。zh.4 增加了全新 Termux 自动引导：缺基础安装时先 `pkg install -y codex`。
 
 GitHub 附件支持字节范围请求。安装器默认从官方 Release 以 8 路并发分段下载，每段都核对 HTTP Range 和长度，最后核对整个归档固定 SHA256。当前 CDN 不支持 Range 或返回不完整段时自动退回普通下载。代理限制并发时可调低：
 

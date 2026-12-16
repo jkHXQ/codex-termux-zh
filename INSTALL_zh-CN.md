@@ -26,8 +26,8 @@ pkg install -y curl && curl -fsSL https://raw.githubusercontent.com/jkHXQ/codex-
 
 - 全新 Termux：安装器会自动运行 `pkg install -y codex` 安装官方基础包（约 88 MiB，需要 APT 软件源可用；若 APT 慢，先按上一步切换镜像）。
 - 已有受支持的官方／旧版 Codex：跳过官方包安装，直接升级。
-- 汉化归档约 110 MiB，脚本默认用 8 路 Range 并行下载、校验每段长度和 HTTP Range，然后对完整文件执行固定 SHA256 校验；服务器不支持分段时会自动单路回退。若你的代理限制并发，可先运行 `export CODEX_ZH_CONNECTIONS=4`，再执行安装命令。
-- 该安装包不包含 Python、旧版 Codex 回退二进制或源码包，因此无需等待 `libllvm`。安装后保留 `$HOME/codex-termux-0.177.4-zh.4/` 目录以便回退。安装器只替换 CLI，不修改 `~/.codex` 配置、认证、会话和技能。
+- 汉化归档约 127 MiB，脚本默认用 8 路 Range 并行下载、校验每段长度和 HTTP Range，然后对完整文件执行固定 SHA256 校验；服务器不支持分段时会自动单路回退。若你的代理限制并发，可先运行 `export CODEX_ZH_CONNECTIONS=4`，再执行安装命令。
+- 该安装包不包含 Python、旧版 Codex 回退二进制或源码包，因此无需等待 `libllvm`。安装后保留 `$HOME/codex-termux-0.178.0-zh.1/` 目录以便回退。安装器只替换 CLI，不修改 `~/.codex` 配置、认证、会话和技能。
 
 使用 `pkg install -y codex` 时可能会顺带更新 curl / openssl 等依赖；非交互模式下遇到配置文件冲突会保留现有配置。
 
@@ -48,12 +48,12 @@ codex --version
 sha256sum "$PREFIX/bin/codex"
 ```
 
-预期 `codex-cli 0.177.4`，CLI SHA256：`1100d2fdebfba03f3b4298f54bdd6224c5687d0f4bb242472222c1b40a7dd736`。
+预期 `codex-cli 0.178.0`，CLI SHA256：`d5ea9f60fce5fa60be75c86ec4322c8f5939147c71b2d8fb8d50e280cbd7dbfc`。
 
 回退到本设备安装前的原始 Codex：
 
 ```sh
-sh "$HOME/codex-termux-0.177.4-zh.4/rollback.sh"
+sh "$HOME/codex-termux-0.178.0-zh.1/rollback.sh"
 ```
 
-回退器读取安装时保存的本地副本，并核验哈希。不要删除 `$PREFIX/var/backups/codex-zh/v0.177.4/`。
+回退器读取安装时保存的本地副本，并核验哈希。不要删除 `$PREFIX/var/backups/codex-zh/v0.178.0/`。
