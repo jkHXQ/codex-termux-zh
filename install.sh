@@ -132,7 +132,8 @@ else
         2|3|4|5|6|7|8|9|10|11|12|13|14|15|16) ;;
         *) fail 'CODEX_ZH_CONNECTIONS 必须是 2 到 16 的整数。' ;;
     esac
-    printf '正在下载 Codex 中文包（约 110 MiB）；优先尝试 %s 路并行校验下载……\n' "$connections"
+    printf '正在下载 Codex 中文包（约 110 MiB）；优先尝试 %s 路并行校验下载。\n' "$connections"
+    printf '下载时每完成一段会给出提示；网速慢时可能需要几分钟到几十分钟，请保持终端在前台并耐心等待，不要关闭。\n' >&2
 
     range_probe="$work_dir/range-probe"
     range_headers="$work_dir/range-probe.headers"
@@ -158,10 +159,18 @@ else
                 part_headers="$part_path.headers"
                 part_status="$part_path.status"
                 part_errors="$part_path.stderr"
-                curl -fLsS --retry 2 --connect-timeout 20 --max-time 1800 \
-                    --range "$start-$end" --max-filesize "$expected_part_size" \
-                    --dump-header "$part_headers" -o "$part_path" -w '%{http_code} %{size_download}' \
-                    "$archive_url" > "$part_status" 2> "$part_errors" &
+                (
+                    if curl -fLsS --retry 2 --connect-timeout 20 --max-time 1800 \
+                        --speed-limit 1024 --speed-time 30 \
+                        --range "$start-$end" --max-filesize "$expected_part_size" \
+                        --dump-header "$part_headers" -o "$part_path" -w '%{http_code} %{size_download}' \
+                        "$archive_url" > "$part_status" 2> "$part_errors"; then
+                        printf '并行分段 %s/%s 下载完成。\n' "$((part_index + 1))" "$connections" >&2
+                    else
+                        printf '并行分段 %s/%s 下载失败或超时。\n' "$((part_index + 1))" "$connections" >&2
+                        exit 1
+                    fi
+                ) &
                 pids="$pids $!"
                 part_index=$((part_index + 1))
             done
@@ -203,7 +212,7 @@ else
     fi
 
     if [ "$parallel_ok" -ne 1 ]; then
-        printf '当前链路不支持完整并行分段，改用单连接官方 Release 下载。\n'
+        printf '并行分段未完成，改用单连接下载（会显示进度条；如长时间无进展可按 Ctrl+C 后换网络重试）。\n' >&2
         rm -f -- "$archive_path" "$work_dir"/part.* "$work_dir"/range-probe*
         if [ "${CODEX_ZH_USE_ARIA2:-0}" = 1 ] && command -v aria2c >/dev/null 2>&1 \
             && aria2c --allow-overwrite=true --auto-file-renaming=false --file-allocation=none \
@@ -213,7 +222,7 @@ else
             :
         else
             rm -f -- "$archive_path"
-            curl -fL --retry 3 "$archive_url" -o "$archive_path" || fail 'Release 包下载失败。'
+            curl -fL --retry 3 --connect-timeout 20 --speed-limit 512 --speed-time 60 "$archive_url" -o "$archive_path" || fail 'Release 包下载失败。'
         fi
     fi
     actual_archive_bytes=$(wc -c < "$archive_path" | awk '{print $1}')
