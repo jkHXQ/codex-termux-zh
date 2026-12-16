@@ -2,9 +2,10 @@
 set -eu
 
 REPOSITORY='jkHXQ/codex-termux-zh'
-RELEASE_TAG='v0.177.4-zh.1'
-ARCHIVE='codex-termux-0.177.4-zh.1.tar.gz'
-EXPECTED_ARCHIVE_SHA256='79ea1766d6888c3ca0157fcbec4ab262eb89854933fc5ae36aa647b7d0a89787'
+RELEASE_TAG='v0.177.4-zh.2'
+ARCHIVE='codex-termux-0.177.4-zh.2.tar.gz'
+EXPECTED_ARCHIVE_SHA256='40bdf6007ae095919696332b2127e90421bf20e45b33f6e5e64b1045f09c4662'
+EXPECTED_ARCHIVE_SIZE=115173833
 EXPECTED_CODEX_SHA256='1100d2fdebfba03f3b4298f54bdd6224c5687d0f4bb242472222c1b40a7dd736'
 EXPECTED_HOST_SHA256='72c5e27fab1aad34d17176e1239fee8d965545671d57f4fa75d39c2fe950d99c'
 OFFICIAL_HOST_SHA256='0d9f5c2df3dbad301ea2165c7bff1ac739927dfb95a4dd5db0e4c931f4316ba8'
@@ -19,7 +20,7 @@ target_prefix=${CODEX_ZH_PREFIX:-${PREFIX:-/data/data/com.termux/files/usr}}
 target_home=${CODEX_ZH_HOME:-$HOME}
 temp_root=${CODEX_ZH_TMP_ROOT:-${TMPDIR:-$target_home/tmp}}
 release_base=${CODEX_ZH_RELEASE_BASE_URL:-"https://github.com/$REPOSITORY/releases/download/$RELEASE_TAG"}
-bundle_name='codex-termux-0.177.4-zh.1'
+bundle_name='codex-termux-0.177.4-zh.2'
 bundle_dir="$target_home/$bundle_name"
 custom_prefix=0
 while [ "$#" -gt 0 ]; do
@@ -43,8 +44,8 @@ if [ "$custom_prefix" -ne 1 ] && [ "$target_prefix" != '/data/data/com.termux/fi
     fail '当前版本只支持包名为 com.termux 的 Termux / Termux Ultra。'
 fi
 
-for command_name in curl sha256sum tar python3 awk df mktemp; do
-    command -v "$command_name" >/dev/null 2>&1 || fail "缺少 $command_name。先运行：pkg install curl coreutils tar python"
+for command_name in curl sha256sum tar df mktemp awk wc cat; do
+    command -v "$command_name" >/dev/null 2>&1 || fail "缺少 $command_name。只需运行：pkg install -y curl"
 done
 
 current_cli="$target_prefix/bin/codex"
@@ -91,20 +92,106 @@ else
     mkdir -p "$temp_root"
     available_kib=$(df -Pk "$temp_root" | awk 'NR == 2 {print $4}')
     case "$available_kib" in *[!0-9]*|'') fail '无法检查内部存储空间。' ;; esac
-    [ "$available_kib" -ge 1310720 ] || fail '内部存储可用空间不足；请至少留出约 1.3 GiB。'
+    [ "$available_kib" -ge 786432 ] || fail '内部存储可用空间不足；请至少留出约 768 MiB。'
 
     work_dir=$(mktemp -d "$temp_root/codex-zh.XXXXXX") || fail '无法创建临时目录。'
     trap 'rm -rf -- "$work_dir"' EXIT HUP INT TERM
     archive_path="$work_dir/$ARCHIVE"
     checksum_path="$archive_path.sha256"
-    printf '正在下载 Codex 简体中文包（约 262 MiB）……\n'
-    curl -fL --retry 3 "$release_base/$ARCHIVE" -o "$archive_path" || fail '下载归档失败。'
-    curl -fL --retry 3 "$release_base/$ARCHIVE.sha256" -o "$checksum_path" || fail '下载校验文件失败。'
-    printf '%s  %s\n' "$EXPECTED_ARCHIVE_SHA256" "$ARCHIVE" > "$checksum_path.expected"
-    sidecar_contents=$(cat "$checksum_path")
-    expected_sidecar=$(cat "$checksum_path.expected")
-    [ "$sidecar_contents" = "$expected_sidecar" ] || fail 'Release 校验文件与仓库固定值不一致。'
-    (cd "$work_dir" && sha256sum -c "$checksum_path.expected") || fail '归档 SHA256 校验失败。'
+    archive_url="$release_base/$ARCHIVE"
+    connections=${CODEX_ZH_CONNECTIONS:-8}
+    case "$connections" in
+        2|3|4|5|6|7|8|9|10|11|12|13|14|15|16) ;;
+        *) fail 'CODEX_ZH_CONNECTIONS 必须是 2 到 16 的整数。' ;;
+    esac
+    printf '正在下载 Codex 中文包（约 110 MiB）；优先尝试 %s 路并行校验下载……\n' "$connections"
+
+    range_probe="$work_dir/range-probe"
+    range_headers="$work_dir/range-probe.headers"
+    range_status="$work_dir/range-probe.status"
+    parallel_ok=0
+    if curl -fLsS --connect-timeout 10 --max-time 30 --range 0-0 --max-filesize 64 --dump-header "$range_headers" \
+        -o "$range_probe" -w '%{http_code}' "$archive_url" > "$range_status" 2>/dev/null; then
+        probe_code=$(cat "$range_status")
+        probe_bytes=$(wc -c < "$range_probe" | awk '{print $1}')
+        probe_range=$(awk 'tolower($1)=="content-range:" {value=$2" "$3} END {gsub("\r", "", value); print value}' "$range_headers")
+        if [ "$probe_code" = 206 ] && [ "$probe_bytes" = 1 ] \
+            && [ "$probe_range" = "bytes 0-0/$EXPECTED_ARCHIVE_SIZE" ]; then
+            part_size=$(( (EXPECTED_ARCHIVE_SIZE + connections - 1) / connections ))
+            pids=''
+            part_index=0
+            range_failed=0
+            while [ "$part_index" -lt "$connections" ]; do
+                start=$((part_index * part_size))
+                end=$((start + part_size - 1))
+                [ "$end" -lt "$EXPECTED_ARCHIVE_SIZE" ] || end=$((EXPECTED_ARCHIVE_SIZE - 1))
+                expected_part_size=$((end - start + 1))
+                part_path=$(printf '%s/part.%02d' "$work_dir" "$part_index")
+                part_headers="$part_path.headers"
+                part_status="$part_path.status"
+                part_errors="$part_path.stderr"
+                curl -fLsS --retry 2 --connect-timeout 20 --max-time 1800 \
+                    --range "$start-$end" --max-filesize "$expected_part_size" \
+                    --dump-header "$part_headers" -o "$part_path" -w '%{http_code} %{size_download}' \
+                    "$archive_url" > "$part_status" 2> "$part_errors" &
+                pids="$pids $!"
+                part_index=$((part_index + 1))
+            done
+            for pid in $pids; do
+                wait "$pid" || range_failed=1
+            done
+            if [ "$range_failed" -eq 0 ]; then
+                : > "$archive_path"
+                part_index=0
+                while [ "$part_index" -lt "$connections" ]; do
+                    start=$((part_index * part_size))
+                    end=$((start + part_size - 1))
+                    [ "$end" -lt "$EXPECTED_ARCHIVE_SIZE" ] || end=$((EXPECTED_ARCHIVE_SIZE - 1))
+                    expected_part_size=$((end - start + 1))
+                    part_path=$(printf '%s/part.%02d' "$work_dir" "$part_index")
+                    part_status="$part_path.status"
+                    part_headers="$part_path.headers"
+                    part_code=$(awk '{print $1}' "$part_status")
+                    part_bytes=$(awk '{print $2}' "$part_status")
+                    actual_bytes=$(wc -c < "$part_path" | awk '{print $1}')
+                    actual_range=$(awk 'tolower($1)=="content-range:" {value=$2" "$3} END {gsub("\r", "", value); print value}' "$part_headers")
+                    if [ "$part_code" != 206 ] || [ "$part_bytes" != "$expected_part_size" ] \
+                        || [ "$actual_bytes" != "$expected_part_size" ] \
+                        || [ "$actual_range" != "bytes $start-$end/$EXPECTED_ARCHIVE_SIZE" ]; then
+                        range_failed=1
+                        break
+                    fi
+                    cat "$part_path" >> "$archive_path" || fail '无法合并 Release 分段。'
+                    part_index=$((part_index + 1))
+                done
+                assembled_bytes=$(wc -c < "$archive_path" | awk '{print $1}')
+                [ "$assembled_bytes" = "$EXPECTED_ARCHIVE_SIZE" ] || range_failed=1
+            fi
+            if [ "$range_failed" -eq 0 ]; then
+                parallel_ok=1
+                printf '并行分段下载完成（%s 路）。\n' "$connections"
+            fi
+        fi
+    fi
+
+    if [ "$parallel_ok" -ne 1 ]; then
+        printf '当前链路不支持完整并行分段，改用单连接官方 Release 下载。\n'
+        rm -f -- "$archive_path" "$work_dir"/part.* "$work_dir"/range-probe*
+        if [ "${CODEX_ZH_USE_ARIA2:-0}" = 1 ] && command -v aria2c >/dev/null 2>&1 \
+            && aria2c --allow-overwrite=true --auto-file-renaming=false --file-allocation=none \
+                --max-connection-per-server=8 --split=8 --min-split-size=1M --max-tries=3 \
+                --retry-wait=2 --connect-timeout=20 --timeout=30 --dir="$work_dir" --out="$ARCHIVE" \
+                "$archive_url"; then
+            :
+        else
+            rm -f -- "$archive_path"
+            curl -fL --retry 3 "$archive_url" -o "$archive_path" || fail 'Release 包下载失败。'
+        fi
+    fi
+    actual_archive_bytes=$(wc -c < "$archive_path" | awk '{print $1}')
+    [ "$actual_archive_bytes" = "$EXPECTED_ARCHIVE_SIZE" ] || fail 'Release 包大小不符。'
+    printf '%s  %s\n' "$EXPECTED_ARCHIVE_SHA256" "$ARCHIVE" > "$checksum_path"
+    (cd "$work_dir" && sha256sum -c "$checksum_path") || fail '归档 SHA256 校验失败。'
 
     mkdir "$work_dir/unpack"
     tar -xzf "$archive_path" -C "$work_dir/unpack" || fail '解压失败。'
