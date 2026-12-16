@@ -2,13 +2,14 @@
 set -eu
 
 REPOSITORY='jkHXQ/codex-termux-zh'
-RELEASE_TAG='v0.177.4-zh.3'
-ARCHIVE='codex-termux-0.177.4-zh.3.tar.gz'
-EXPECTED_ARCHIVE_SHA256='c1f007cc14eef68ce1c06ec63c021cbf440a173e82ca6505cf485c152fee9a43'
-EXPECTED_ARCHIVE_SIZE=115174197
+RELEASE_TAG='v0.177.4-zh.4'
+ARCHIVE='codex-termux-0.177.4-zh.4.tar.gz'
+EXPECTED_ARCHIVE_SHA256='716beb500c9cc922c2cc9ca8f9471fc9b4eac8aa98e046e0da9cdd233b2c2bbc'
+EXPECTED_ARCHIVE_SIZE=115171910
 EXPECTED_CODEX_SHA256='1100d2fdebfba03f3b4298f54bdd6224c5687d0f4bb242472222c1b40a7dd736'
 EXPECTED_HOST_SHA256='72c5e27fab1aad34d17176e1239fee8d965545671d57f4fa75d39c2fe950d99c'
 OFFICIAL_HOST_SHA256='0d9f5c2df3dbad301ea2165c7bff1ac739927dfb95a4dd5db0e4c931f4316ba8'
+OFFICIAL_HOST_SHA256_178='547dd14dc94d8996bcd2731d8233a247d99d4c4011284e3c5e105aacd2e9d0ad'
 EXPECTED_EXEC_SHA256='3f217bf7dfb00d5f1bdf6f5c93033cc9b5897bbee3ce61af3dc0a47490f56db7'
 
 fail() {
@@ -20,7 +21,7 @@ target_prefix=${CODEX_ZH_PREFIX:-${PREFIX:-/data/data/com.termux/files/usr}}
 target_home=${CODEX_ZH_HOME:-$HOME}
 temp_root=${CODEX_ZH_TMP_ROOT:-${TMPDIR:-$target_home/tmp}}
 release_base=${CODEX_ZH_RELEASE_BASE_URL:-"https://github.com/$REPOSITORY/releases/download/$RELEASE_TAG"}
-bundle_name='codex-termux-0.177.4-zh.3'
+bundle_name='codex-termux-0.177.4-zh.4'
 bundle_dir="$target_home/$bundle_name"
 custom_prefix=0
 if [ -n "${CODEX_ZH_PREFIX:-}" ]; then
@@ -92,13 +93,14 @@ case "$current_sha" in
     a226685aaf430b26bc9f6d1544c776db1998517050ec6315a83db54af340c3e3|\
     af3fedce771a560f8499d4b38c273682fcff86092e3966962aab3e99c2314345|\
     229ffdbe47dfa251a94190b35bfc5348f1f555d1b80c41733cf26325e884c01a|\
+    a82017b41171f7b5f256030650818628fb2a5e933d5757004b2ae634ce3b5640|\
     "$EXPECTED_CODEX_SHA256") ;;
     *) fail "当前 codex SHA256 未列入支持版本，文件未更改（当前：$current_sha）。" ;;
 esac
 
 host_sha=$(sha256sum "$host_bin" | awk '{print $1}')
 case "$host_sha" in
-    "$EXPECTED_HOST_SHA256"|"$OFFICIAL_HOST_SHA256") ;;
+    "$EXPECTED_HOST_SHA256"|"$OFFICIAL_HOST_SHA256"|"$OFFICIAL_HOST_SHA256_178") ;;
     *) fail 'codex-code-mode-host 与本包要求不匹配，文件未更改。' ;;
 esac
 if [ "$current_sha" = "$EXPECTED_CODEX_SHA256" ]; then
